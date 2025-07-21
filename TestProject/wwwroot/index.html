@@ -1,0 +1,962 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>File Browser</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+            line-height: 1.4;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .toolbar {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .breadcrumb {
+            flex: 1;
+            font-size: 14px;
+        }
+
+            .breadcrumb a {
+                color: #3498db;
+                text-decoration: none;
+                padding: 4px 8px;
+                border-radius: 4px;
+                transition: background-color 0.2s;
+            }
+
+                .breadcrumb a:hover {
+                    background-color: #ecf0f1;
+                }
+
+            .breadcrumb .current {
+                color: #7f8c8d;
+                font-weight: bold;
+            }
+
+        .search-box {
+            display: flex;
+            gap: 5px;
+        }
+
+            .search-box input {
+                padding: 8px 12px;
+                border: 1px solid #ddd;
+                border-radius: 4px;
+                outline: none;
+                width: 200px;
+            }
+
+                .search-box input:focus {
+                    border-color: #3498db;
+                }
+
+        .btn {
+            padding: 8px 16px;
+            background: #3498db;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            font-size: 14px;
+            transition: background-color 0.2s;
+        }
+
+            .btn:hover {
+                background: #2980b9;
+            }
+
+        .btn-danger {
+            background: #e74c3c;
+        }
+
+            .btn-danger:hover {
+                background: #c0392b;
+            }
+
+        .btn-success {
+            background: #27ae60;
+        }
+
+            .btn-success:hover {
+                background: #229954;
+            }
+
+        .stats {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #3498db;
+        }
+
+        .stat-label {
+            color: #7f8c8d;
+            font-size: 12px;
+            text-transform: uppercase;
+        }
+
+        .file-list {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .file-header {
+            background: #34495e;
+            color: white;
+            padding: 12px 15px;
+            display: grid;
+            grid-template-columns: 40px 1fr auto auto auto;
+            gap: 15px;
+            align-items: center;
+            font-weight: bold;
+        }
+
+        .file-item {
+            padding: 12px 15px;
+            border-bottom: 1px solid #ecf0f1;
+            display: grid;
+            grid-template-columns: 40px 1fr auto auto auto;
+            gap: 15px;
+            align-items: center;
+            transition: background-color 0.2s;
+            cursor: pointer;
+        }
+
+            .file-item:hover {
+                background-color: #f8f9fa;
+            }
+
+            .file-item:last-child {
+                border-bottom: none;
+            }
+
+        .file-icon {
+            font-size: 24px;
+            text-align: center;
+        }
+
+        .file-name {
+            font-weight: 500;
+            color: #2c3e50;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+            .file-name.directory {
+                color: #3498db;
+            }
+
+        .file-size {
+            color: #7f8c8d;
+            font-size: 14px;
+            text-align: right;
+            min-width: 80px;
+        }
+
+        .file-date {
+            color: #7f8c8d;
+            font-size: 14px;
+            min-width: 140px;
+        }
+
+        .file-actions {
+            display: flex;
+            gap: 5px;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .file-item:hover .file-actions {
+            opacity: 1;
+        }
+
+        .file-actions button {
+            padding: 4px 8px;
+            font-size: 12px;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .action-download {
+            background: #3498db;
+            color: white;
+        }
+
+            .action-download:hover {
+                background: #2980b9;
+            }
+
+        .action-delete {
+            background: #e74c3c;
+            color: white;
+        }
+
+            .action-delete:hover {
+                background: #c0392b;
+            }
+
+        .upload-area {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .upload-drop-zone {
+            flex: 1;
+            border: 2px dashed #bdc3c7;
+            border-radius: 8px;
+            padding: 40px;
+            text-align: center;
+            transition: all 0.3s;
+            cursor: pointer;
+            min-height: 120px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+            .upload-drop-zone.drag-over {
+                border-color: #3498db;
+                background-color: #ecf0f1;
+            }
+
+            .upload-drop-zone.uploading {
+                border-color: #27ae60;
+                background-color: #d5f4e6;
+            }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #7f8c8d;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3498db;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .error {
+            background: #e74c3c;
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .success {
+            background: #27ae60;
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+        }
+
+        .modal-content {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            max-width: 500px;
+            width: 90%;
+        }
+
+        .modal-header {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: #2c3e50;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+            .form-group label {
+                display: block;
+                margin-bottom: 5px;
+                font-weight: bold;
+                color: #2c3e50;
+            }
+
+            .form-group input {
+                width: 100%;
+                padding: 10px;
+                border: 1px solid #ddd;
+                border-radius: 4px;
+                font-size: 16px;
+            }
+
+        .modal-actions {
+            text-align: right;
+            margin-top: 20px;
+        }
+
+        .search-results {
+            background: white;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .search-header {
+            background: #f39c12;
+            color: white;
+            padding: 12px 15px;
+            font-weight: bold;
+        }
+
+        @media (max-width: 768px) {
+            .toolbar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .breadcrumb {
+                order: 1;
+            }
+
+            .search-box {
+                order: 2;
+            }
+
+            .stats {
+                text-align: center;
+            }
+
+            .file-header {
+                display: none;
+            }
+
+            .file-item {
+                grid-template-columns: 1fr auto;
+                gap: 10px;
+            }
+
+            .file-icon {
+                display: none;
+            }
+
+            .file-size, .file-date {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📁 File Browser</h1>
+
+        <div id="error-container"></div>
+        <div id="success-container"></div>
+
+        <div class="toolbar">
+            <div class="breadcrumb" id="breadcrumb"></div>
+            <div class="search-box">
+                <input type="text" id="search-input" placeholder="Search files...">
+                <button class="btn" id="search-btn">Search</button>
+                <button class="btn" id="clear-search-btn" style="display:none;">Clear</button>
+            </div>
+            <button class="btn btn-success" id="new-folder-btn">📁 New Folder</button>
+        </div>
+
+        <div class="upload-area">
+            <div class="upload-drop-zone" id="drop-zone">
+                <div>📤 Drop files here or click to upload</div>
+                <div style="font-size: 14px; color: #7f8c8d; margin-top: 10px;">Maximum file size: 100MB</div>
+            </div>
+            <input type="file" id="file-input" multiple style="display: none;">
+        </div>
+
+        <div class="stats" id="stats-container">
+            <div class="stat-item">
+                <div class="stat-value" id="total-files">0</div>
+                <div class="stat-label">Files</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="total-folders">0</div>
+                <div class="stat-label">Folders</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="total-size">0 B</div>
+                <div class="stat-label">Total Size</div>
+            </div>
+        </div>
+
+        <div id="search-results" class="search-results" style="display: none;">
+            <div class="search-header">
+                Search Results: <span id="search-query"></span> (<span id="search-count">0</span> results)
+            </div>
+            <div id="search-list"></div>
+        </div>
+
+        <div class="file-list">
+            <div class="file-header">
+                <div></div>
+                <div>Name</div>
+                <div>Size</div>
+                <div>Modified</div>
+                <div>Actions</div>
+            </div>
+            <div id="file-list-content">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    Loading files...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- New Folder Modal -->
+    <div id="new-folder-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">Create New Folder</div>
+            <div class="form-group">
+                <label for="folder-name">Folder Name:</label>
+                <input type="text" id="folder-name" placeholder="Enter folder name">
+            </div>
+            <div class="modal-actions">
+                <button class="btn" id="cancel-folder-btn">Cancel</button>
+                <button class="btn btn-success" id="create-folder-btn">Create</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class FileBrowser {
+            constructor() {
+                this.currentPath = '';
+                this.searchQuery = '';
+                this.isSearchMode = false;
+                this.apiBase = '/api/file';
+
+                this.initializeElements();
+                this.bindEvents();
+                this.initializeRouter();
+                this.loadInitialState();
+            }
+
+            initializeElements() {
+                this.elements = {
+                    breadcrumb: document.getElementById('breadcrumb'),
+                    searchInput: document.getElementById('search-input'),
+                    searchBtn: document.getElementById('search-btn'),
+                    clearSearchBtn: document.getElementById('clear-search-btn'),
+                    fileListContent: document.getElementById('file-list-content'),
+                    searchResults: document.getElementById('search-results'),
+                    searchList: document.getElementById('search-list'),
+                    searchQuery: document.getElementById('search-query'),
+                    searchCount: document.getElementById('search-count'),
+                    totalFiles: document.getElementById('total-files'),
+                    totalFolders: document.getElementById('total-folders'),
+                    totalSize: document.getElementById('total-size'),
+                    errorContainer: document.getElementById('error-container'),
+                    successContainer: document.getElementById('success-container'),
+                    dropZone: document.getElementById('drop-zone'),
+                    fileInput: document.getElementById('file-input'),
+                    newFolderBtn: document.getElementById('new-folder-btn'),
+                    newFolderModal: document.getElementById('new-folder-modal'),
+                    folderName: document.getElementById('folder-name'),
+                    createFolderBtn: document.getElementById('create-folder-btn'),
+                    cancelFolderBtn: document.getElementById('cancel-folder-btn')
+                };
+            }
+
+            bindEvents() {
+                // Search functionality
+                this.elements.searchBtn.addEventListener('click', () => this.performSearch());
+                this.elements.searchInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') this.performSearch();
+                });
+                this.elements.clearSearchBtn.addEventListener('click', () => this.clearSearch());
+
+                // File upload
+                this.elements.dropZone.addEventListener('click', () => this.elements.fileInput.click());
+                this.elements.fileInput.addEventListener('change', (e) => this.handleFileUpload(e.target.files));
+
+                // Drag and drop
+                this.elements.dropZone.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    this.elements.dropZone.classList.add('drag-over');
+                });
+
+                this.elements.dropZone.addEventListener('dragleave', () => {
+                    this.elements.dropZone.classList.remove('drag-over');
+                });
+
+                this.elements.dropZone.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    this.elements.dropZone.classList.remove('drag-over');
+                    this.handleFileUpload(e.dataTransfer.files);
+                });
+
+                // New folder modal
+                this.elements.newFolderBtn.addEventListener('click', () => this.showNewFolderModal());
+                this.elements.createFolderBtn.addEventListener('click', () => this.createNewFolder());
+                this.elements.cancelFolderBtn.addEventListener('click', () => this.hideNewFolderModal());
+
+                // Close modal on outside click
+                this.elements.newFolderModal.addEventListener('click', (e) => {
+                    if (e.target === this.elements.newFolderModal) {
+                        this.hideNewFolderModal();
+                    }
+                });
+
+                // Enter key in folder name
+                this.elements.folderName.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') this.createNewFolder();
+                });
+            }
+
+            initializeRouter() {
+                window.addEventListener('popstate', (e) => {
+                    this.loadStateFromURL();
+                });
+            }
+
+            loadInitialState() {
+                this.loadStateFromURL();
+            }
+
+            loadStateFromURL() {
+                const params = new URLSearchParams(window.location.search);
+                const path = params.get('path') || '';
+                const search = params.get('search') || '';
+
+                if (search) {
+                    this.searchQuery = search;
+                    this.currentPath = path;
+                    this.elements.searchInput.value = search;
+                    this.performSearch(false);
+                } else {
+                    this.currentPath = path;
+                    this.searchQuery = '';
+                    this.elements.searchInput.value = '';
+                    this.clearSearch(false);
+                    this.loadDirectory(this.currentPath, false);
+                }
+            }
+
+            updateURL() {
+                const params = new URLSearchParams();
+                if (this.currentPath) params.set('path', this.currentPath);
+                if (this.searchQuery) params.set('search', this.searchQuery);
+
+                const url = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
+                window.history.pushState(null, '', url);
+            }
+
+            async loadDirectory(path = '', updateURL = true) {
+                try {
+                    this.showLoading();
+                    this.clearMessages();
+
+                    const response = await fetch(`${this.apiBase}/browse?path=${encodeURIComponent(path)}`);
+                    const data = await response.json();
+
+                    if (!response.ok) {
+                        throw new Error(data.message || 'Failed to load directory');
+                    }
+
+                    this.currentPath = data.currentPath;
+                    if (updateURL) this.updateURL();
+
+                    this.renderBreadcrumb();
+                    this.renderFileList(data.items);
+                    this.updateStats(data.totalFiles, data.totalFolders, data.totalSize);
+
+                } catch (error) {
+                    this.showError('Error loading directory: ' + error.message);
+                }
+            }
+
+            async performSearch(updateURL = true) {
+                const query = this.elements.searchInput.value.trim();
+                if (!query) return;
+
+                try {
+                    this.showLoading();
+                    this.clearMessages();
+
+                    const response = await fetch(`${this.apiBase}/search?query=${encodeURIComponent(query)}&path=${encodeURIComponent(this.currentPath)}`);
+                    const data = await response.json();
+
+                    if (!response.ok) {
+                        throw new Error(data.message || 'Search failed');
+                    }
+
+                    this.searchQuery = query;
+                    this.isSearchMode = true;
+
+                    if (updateURL) this.updateURL();
+
+                    this.elements.clearSearchBtn.style.display = 'inline-block';
+                    this.elements.searchResults.style.display = 'block';
+                    this.elements.searchQuery.textContent = query;
+                    this.elements.searchCount.textContent = data.count;
+
+                    this.renderSearchResults(data.results);
+
+                } catch (error) {
+                    this.showError('Search error: ' + error.message);
+                }
+            }
+
+            clearSearch(updateURL = true) {
+                this.searchQuery = '';
+                this.isSearchMode = false;
+                this.elements.searchInput.value = '';
+                this.elements.clearSearchBtn.style.display = 'none';
+                this.elements.searchResults.style.display = 'none';
+
+                if (updateURL) this.updateURL();
+                this.loadDirectory(this.currentPath, false);
+            }
+
+            renderBreadcrumb() {
+                let html = '<a href="#" onclick="fileBrowser.navigateToPath(\'\')">🏠 Home</a>';
+
+                if (this.currentPath) {
+                    const parts = this.currentPath.split('/').filter(p => p);
+                    let currentPath = '';
+
+                    for (let i = 0; i < parts.length; i++) {
+                        currentPath += (i > 0 ? '/' : '') + parts[i];
+                        const isLast = i === parts.length - 1;
+
+                        if (isLast) {
+                            html += ` / <span class="current">${this.escapeHtml(parts[i])}</span>`;
+                        } else {
+                            html += ` / <a href="#" onclick="fileBrowser.navigateToPath('${this.escapeHtml(currentPath)}')">${this.escapeHtml(parts[i])}</a>`;
+                        }
+                    }
+                }
+
+                this.elements.breadcrumb.innerHTML = html;
+            }
+
+            renderFileList(items) {
+                if (items.length === 0) {
+                    this.elements.fileListContent.innerHTML = '<div style="padding: 40px; text-align: center; color: #7f8c8d;">This folder is empty</div>';
+                    return;
+                }
+
+                const html = items.map(item => this.renderFileItem(item)).join('');
+                this.elements.fileListContent.innerHTML = html;
+            }
+
+            renderSearchResults(results) {
+                if (results.length === 0) {
+                    this.elements.searchList.innerHTML = '<div style="padding: 40px; text-align: center; color: #7f8c8d;">No results found</div>';
+                    return;
+                }
+
+                const html = results.map(item => this.renderFileItem(item, true)).join('');
+                this.elements.searchList.innerHTML = html;
+            }
+
+            renderFileItem(item, isSearchResult = false) {
+                const isDirectory = item.type === 'directory';
+                const icon = this.getFileIcon(item);
+                const size = isDirectory ? (item.fileCount > 0 || item.folderCount > 0 ?
+                    `${item.fileCount || 0} files, ${item.folderCount || 0} folders` : '') :
+                    this.formatFileSize(item.size);
+
+                const clickAction = isDirectory ?
+                    `fileBrowser.navigateToPath('${this.escapeHtml(item.path)}')` :
+                    '#';
+
+                const nameClass = isDirectory ? 'file-name directory' : 'file-name';
+                const date = new Date(item.lastModified).toLocaleDateString() + ' ' +
+                           new Date(item.lastModified).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+
+                return `
+                    <div class="file-item" onclick="${clickAction}">
+                        <div class="file-icon">${icon}</div>
+                        <div class="${nameClass}">${this.escapeHtml(item.name)}</div>
+                        <div class="file-size">${size}</div>
+                        <div class="file-date">${item.lastModified === '0001-01-01T00:00:00' ? '' : date}</div>
+                        <div class="file-actions" onclick="event.stopPropagation()">
+                            ${!isDirectory && !item.isParent ?
+                                `<button class="action-download" onclick="fileBrowser.downloadFile('${this.escapeHtml(item.path)}')">Download</button>` :
+                                ''}
+                            ${!item.isParent ?
+                                `<button class="action-delete" onclick="fileBrowser.deleteItem('${this.escapeHtml(item.path)}', '${item.type}')">Delete</button>` :
+                                ''}
+                        </div>
+                    </div>
+                `;
+            }
+
+            getFileIcon(item) {
+                if (item.type === 'directory') {
+                    return item.isParent ? '⬆️' : '📁';
+                }
+
+                const ext = item.extension?.toLowerCase() || '';
+                const iconMap = {
+                    '.txt': '📄', '.pdf': '📕', '.doc': '📘', '.docx': '📘',
+                    '.xls': '📗', '.xlsx': '📗', '.ppt': '📙', '.pptx': '📙',
+                    '.zip': '📦', '.rar': '📦', '.7z': '📦',
+                    '.jpg': '🖼️', '.jpeg': '🖼️', '.png': '🖼️', '.gif': '🖼️',
+                    '.mp3': '🎵', '.wav': '🎵', '.mp4': '🎬', '.avi': '🎬',
+                    '.js': '📜', '.html': '🌐', '.css': '🎨', '.json': '📋'
+                };
+
+                return iconMap[ext] || '📄';
+            }
+
+            async handleFileUpload(files) {
+                if (!files || files.length === 0) return;
+
+                this.elements.dropZone.classList.add('uploading');
+                this.clearMessages();
+
+                const uploadPromises = Array.from(files).map(async (file) => {
+                    const formData = new FormData();
+                    formData.append('file', file);
+
+                    const response = await fetch(`${this.apiBase}/upload?path=${encodeURIComponent(this.currentPath)}`, {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    if (!response.ok) {
+                        const error = await response.json();
+                        throw new Error(error.message || `Failed to upload ${file.name}`);
+                    }
+
+                    return await response.json();
+                });
+
+                try {
+                    const results = await Promise.all(uploadPromises);
+                    this.showSuccess(`Successfully uploaded ${results.length} file(s)`);
+                    this.loadDirectory(this.currentPath, false);
+                } catch (error) {
+                    this.showError('Upload error: ' + error.message);
+                } finally {
+                    this.elements.dropZone.classList.remove('uploading');
+                    this.elements.fileInput.value = '';
+                }
+            }
+
+            async downloadFile(path) {
+                try {
+                    const url = `${this.apiBase}/download?path=${encodeURIComponent(path)}`;
+                    window.open(url, '_blank');
+                } catch (error) {
+                    this.showError('Download error: ' + error.message);
+                }
+            }
+
+            async deleteItem(path, type) {
+                if (!confirm(`Are you sure you want to delete this ${type}?`)) return;
+
+                try {
+                    const response = await fetch(`${this.apiBase}/delete?path=${encodeURIComponent(path)}&type=${type}`, {
+                        method: 'DELETE'
+                    });
+
+                    const data = await response.json();
+
+                    if (!response.ok) {
+                        throw new Error(data.message || 'Delete failed');
+                    }
+
+                    this.showSuccess(data.message);
+
+                    if (this.isSearchMode) {
+                        this.performSearch(false);
+                    } else {
+                        this.loadDirectory(this.currentPath, false);
+                    }
+                } catch (error) {
+                    this.showError('Delete error: ' + error.message);
+                }
+            }
+
+            showNewFolderModal() {
+                this.elements.newFolderModal.style.display = 'block';
+                this.elements.folderName.value = '';
+                this.elements.folderName.focus();
+            }
+
+            hideNewFolderModal() {
+                this.elements.newFolderModal.style.display = 'none';
+            }
+
+            async createNewFolder() {
+                const name = this.elements.folderName.value.trim();
+                if (!name) {
+                    alert('Please enter a folder name');
+                    return;
+                }
+
+                try {
+                    const response = await fetch(`${this.apiBase}/create-folder`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            name: name,
+                            path: this.currentPath
+                        })
+                    });
+
+                    const data = await response.json();
+
+                    if (!response.ok) {
+                        throw new Error(data.message || 'Failed to create folder');
+                    }
+
+                    this.showSuccess(data.message);
+                    this.hideNewFolderModal();
+                    this.loadDirectory(this.currentPath, false);
+
+                } catch (error) {
+                    this.showError('Create folder error: ' + error.message);
+                }
+            }
+
+            navigateToPath(path) {
+                this.currentPath = path;
+                this.clearSearch();
+            }
+
+            updateStats(files, folders, size) {
+                this.elements.totalFiles.textContent = files;
+                this.elements.totalFolders.textContent = folders;
+                this.elements.totalSize.textContent = this.formatFileSize(size);
+            }
+
+            formatFileSize(bytes) {
+                if (bytes === 0) return '0 B';
+                const k = 1024;
+                const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+                const i = Math.floor(Math.log(bytes) / Math.log(k));
+                return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i];
+            }
+
+            showLoading() {
+                this.elements.fileListContent.innerHTML = '<div class="loading"><div class="spinner"></div> Loading...</div>';
+            }
+
+            showError(message) {
+                this.elements.errorContainer.innerHTML = `<div class="error">${this.escapeHtml(message)}</div>`;
+                setTimeout(() => this.elements.errorContainer.innerHTML = '', 5000);
+            }
+
+            showSuccess(message) {
+                this.elements.successContainer.innerHTML = `<div class="success">${this.escapeHtml(message)}</div>`;
+                setTimeout(() => this.elements.successContainer.innerHTML = '', 3000);
+            }
+
+            clearMessages() {
+                this.elements.errorContainer.innerHTML = '';
+                this.elements.successContainer.innerHTML = '';
+            }
+
+            escapeHtml(unsafe) {
+                return unsafe
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;")
+                    .replace(/'/g, "&#039;");
+            }
+        }
+
+        // Initialize the application
+        const fileBrowser = new FileBrowser();
+    </script>
+</body>
+</html>
