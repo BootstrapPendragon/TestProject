@@ -1,0 +1,98 @@
+# Manual release template for the ASP.NET Core 8 app.
+# Dispatched by hand with a version. Publishes the site, zips that output,
+# tags the commit, and attaches the zip to a GitHub Release.
+# Signing is not configured; the signing step stays commented out.
+
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version, for example 1.2.3 (an optional v prefix is stripped)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Tag and package
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Validate version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$VERSION" =~ ^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)([-+][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Version must be semver, for example 1.2.3 or v1.2.3." >&2
+            exit 1
+          fi
+          tag="v${VERSION#v}"
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+          echo "Release tag will be $tag"
+
+      - name: Publish
+        run: dotnet publish TestProject/TestProject.csproj --configuration Release --output "$RUNNER_TEMP/publish"
+
+      - name: Package publish output
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          (
+            cd "$RUNNER_TEMP/publish"
+            zip -r "$GITHUB_WORKSPACE/dist/TestProject-${RELEASE_TAG}.zip" .
+          )
+
+      # Signing is not set up for this repository. This placeholder stays
+      # commented out, and it is secret-gated so it does nothing until a
+      # signing secret exists. Do not commit key material. To enable it
+      # later, uncomment the step and store the key as a repository secret
+      # named RELEASE_SIGNING_SECRET. This workflow does not create secrets.
+      # The gate is inside the script because a step `if` cannot read env
+      # values set on that same step.
+      #
+      # - name: Sign release artifact
+      #   env:
+      #     RELEASE_SIGNING_SECRET: ${{ secrets.RELEASE_SIGNING_SECRET }}
+      #   run: |
+      #     set -euo pipefail
+      #     if [ -z "${RELEASE_SIGNING_SECRET}" ]; then
+      #       echo "RELEASE_SIGNING_SECRET is not set; skipping signing."
+      #       exit 0
+      #     fi
+      #     echo "Signing placeholder. Replace this script with the real signer."
+      #     exit 1
+
+      - name: Create tag and GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --tags origin "refs/tags/${RELEASE_TAG}" >/dev/null 2>&1; then
+            echo "Tag ${RELEASE_TAG} already exists." >&2
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$RELEASE_TAG" -m "Release $RELEASE_TAG"
+          git push origin "refs/tags/${RELEASE_TAG}"
+          gh release create "$RELEASE_TAG" \
+            "dist/TestProject-${RELEASE_TAG}.zip" \
+            --title "TestProject ${RELEASE_TAG}" \
+            --notes "Framework-dependent .NET 8 publish of TestProject. Requires the .NET 8 runtime to run. Signing is not configured."

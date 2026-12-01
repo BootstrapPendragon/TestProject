@@ -1,0 +1,45 @@
+# TestProject is an ASP.NET Core 8 web app (TestProject/TestProject.csproj,
+# TargetFramework net8.0) with a static frontend in TestProject/wwwroot.
+# GitHub's language detector reports HTML because of wwwroot/index.html;
+# this workflow follows the .NET build system instead.
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        run: dotnet restore TestProject/TestProject.sln
+
+      - name: Build
+        run: dotnet build TestProject/TestProject.sln --configuration Release --no-restore --verbosity minimal
+
+      # The solution has no test project today. `dotnet test` still exits 0
+      # when nothing is discovered, and will run any test project added later.
+      - name: Test
+        run: dotnet test TestProject/TestProject.sln --configuration Release --no-build --verbosity minimal
